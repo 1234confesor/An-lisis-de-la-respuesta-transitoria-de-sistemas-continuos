@@ -1,0 +1,739 @@
+% filepath: c:\Users\risaa\Documents\sip\venv\sdads
+function sistema_masa_amortiguador_completo2()
+    % Sistema mecánico con 2 masas - Muestra las 3 entradas simultáneamente
+    % Parámetros fijos del sistema
+    
+    % Crear figura principal (más pequeña)
+    fig = figure('Name', 'Sistema Masa-Amortiguador - Tres Entradas', ...
+                 'Position', [100, 100, 1000, 650], ...
+                 'Color', [0.95 0.95 0.95]);
+    
+    % Parámetros fijos del sistema
+    M1 = 1.20;      % Masa 1 (kg)
+    M2 = 1.00;      % Masa 2 (kg)
+    k1 = 10.00;     % Rigidez resorte 1 (N/m)
+    k2 = 10.00;     % Rigidez resorte 2 (N/m)
+    k3 = 10.00;     % Rigidez resorte 3 (N/m)
+    fv1 = 0.50;     % Amortiguamiento 1 (N·s/m)
+    fv2 = 0.50;     % Amortiguamiento 2 (N·s/m)
+    fv3 = 0.50;     % Amortiguamiento 3 (N·s/m)
+    amplitud = 1.0; % Amplitud de entrada
+    
+    % Panel de información de parámetros
+    panel_info = uipanel('Parent', fig, 'Title', 'Parámetros del Sistema', ...
+                         'Position', [0.02 0.85 0.96 0.13], ...
+                         'BackgroundColor', [0.9 0.95 1], ...
+                         'FontSize', 10, 'FontWeight', 'bold');
+    
+    info_text = sprintf(['M1 = %.2f kg  |  M2 = %.2f kg  |  ' ...
+                        'k1 = %.2f N/m  |  k2 = %.2f N/m  |  k3 = %.2f N/m  |  ' ...
+                        'fv1 = %.2f N·s/m  |  fv2 = %.2f N·s/m  |  fv3 = %.2f N·s/m  |  ' ...
+                        'Amplitud = %.2f'], ...
+                        M1, M2, k1, k2, k3, fv1, fv2, fv3, amplitud);
+    
+    uicontrol(panel_info, 'Style', 'text', 'String', info_text, ...
+              'Units', 'normalized', 'Position', [0.05 0.2 0.9 0.6], ...
+              'BackgroundColor', [0.9 0.95 1], 'FontSize', 9, ...
+              'HorizontalAlignment', 'center');
+    
+    % Tiempo de simulación
+    t_final = 10;
+    dt = 0.01;
+    t = 0:dt:t_final;
+    
+    % Matrices del sistema en espacio de estados
+    A = [0,                    1,                    0,                    0;
+         -(k1+k2)/M1,         -(fv1+fv2)/M1,         k2/M1,               fv2/M1;
+         0,                    0,                    0,                    1;
+         k2/M2,                fv2/M2,              -(k2+k3)/M2,         -(fv2+fv3)/M2];
+    
+    B = [0; 1/M1; 0; 0];
+    
+    % Condiciones iniciales
+    x0 = [0; 0; 0; 0];
+    options = odeset('RelTol', 1e-6, 'AbsTol', 1e-8);
+    
+    % ========== ENTRADA 1: ESCALÓN UNITARIO ==========
+    r_escalon = amplitud * ones(size(t));
+    [t_esc, x_esc] = ode45(@(t, x) sistema_dinamico(t, x, A, B, r_escalon, t, dt), ...
+                           t, x0, options);
+    x1_esc = x_esc(:, 1);
+    x2_esc = x_esc(:, 3);
+    
+    % Gráfica Escalón - Respuesta
+    ax1 = axes('Parent', fig, 'Position', [0.08 0.56 0.4 0.22]);
+    plot(t_esc, x1_esc, 'b-', 'LineWidth', 2, 'DisplayName', 'X_1(t)');
+    hold on;
+    plot(t_esc, x2_esc, 'r-', 'LineWidth', 2, 'DisplayName', 'X_2(t)');
+    title('Respuesta con ESCALÓN UNITARIO', 'FontSize', 10, 'FontWeight', 'bold');
+    ylabel('Posición (m)', 'FontSize', 9);
+    legend('Location', 'best', 'FontSize', 8);
+    grid on;
+    xlim([0 t_final]);
+    
+    % Gráfica Escalón - Entrada
+    ax2 = axes('Parent', fig, 'Position', [0.08 0.28 0.4 0.22]);
+    plot(t, r_escalon, 'k-', 'LineWidth', 2);
+    title('Señal de Entrada: ESCALÓN UNITARIO', 'FontSize', 10, 'FontWeight', 'bold');
+    xlabel('Tiempo (s)', 'FontSize', 9);
+    ylabel('Amplitud', 'FontSize', 9);
+    grid on;
+    xlim([0 t_final]);
+    ylim([0 amplitud*1.2]);
+    
+    % ========== ENTRADA 2: IMPULSO ==========
+    r_impulso = zeros(size(t));
+    impulse_width = 0.01;
+    impulse_samples = round(impulse_width/dt);
+    if impulse_samples > 0
+        r_impulso(1:impulse_samples) = amplitud / impulse_width;
+    else
+        r_impulso(1) = amplitud / dt;
+    end
+    
+    [t_imp, x_imp] = ode45(@(t, x) sistema_dinamico(t, x, A, B, r_impulso, t, dt), ...
+                           t, x0, options);
+    x1_imp = x_imp(:, 1);
+    x2_imp = x_imp(:, 3);
+    
+    % Gráfica Impulso - Respuesta
+    ax3 = axes('Parent', fig, 'Position', [0.55 0.56 0.4 0.22]);
+    plot(t_imp, x1_imp, 'b-', 'LineWidth', 2, 'DisplayName', 'X_1(t)');
+    hold on;
+    plot(t_imp, x2_imp, 'r-', 'LineWidth', 2, 'DisplayName', 'X_2(t)');
+    title('Respuesta con IMPULSO', 'FontSize', 10, 'FontWeight', 'bold');
+    ylabel('Posición (m)', 'FontSize', 9);
+    legend('Location', 'best', 'FontSize', 8);
+    grid on;
+    xlim([0 t_final]);
+    
+    % Gráfica Impulso - Entrada
+    ax4 = axes('Parent', fig, 'Position', [0.55 0.28 0.4 0.22]);
+    plot(t, r_impulso, 'k-', 'LineWidth', 2);
+    title('Señal de Entrada: IMPULSO', 'FontSize', 10, 'FontWeight', 'bold');
+    xlabel('Tiempo (s)', 'FontSize', 9);
+    ylabel('Amplitud', 'FontSize', 9);
+    grid on;
+    xlim([0 t_final]);
+    ylim([0 max(r_impulso)*1.1]);
+    
+    % ========== ENTRADA 3: RAMPA ==========
+    r_rampa = amplitud * t;
+    [t_ram, x_ram] = ode45(@(t, x) sistema_dinamico(t, x, A, B, r_rampa, t, dt), ...
+                           t, x0, options);
+    x1_ram = x_ram(:, 1);
+    x2_ram = x_ram(:, 3);
+    
+    % Gráfica Rampa - Respuesta
+    ax5 = axes('Parent', fig, 'Position', [0.08 0.03 0.4 0.22]);
+    plot(t_ram, x1_ram, 'b-', 'LineWidth', 2, 'DisplayName', 'X_1(t)');
+    hold on;
+    plot(t_ram, x2_ram, 'r-', 'LineWidth', 2, 'DisplayName', 'X_2(t)');
+    title('Respuesta con RAMPA', 'FontSize', 10, 'FontWeight', 'bold');
+    xlabel('Tiempo (s)', 'FontSize', 9);
+    ylabel('Posición (m)', 'FontSize', 9);
+    legend('Location', 'best', 'FontSize', 8);
+    grid on;
+    xlim([0 t_final]);
+    
+    % Gráfica Rampa - Entrada
+    ax6 = axes('Parent', fig, 'Position', [0.55 0.03 0.4 0.22]);
+    plot(t, r_rampa, 'k-', 'LineWidth', 2);
+    title('Señal de Entrada: RAMPA', 'FontSize', 10, 'FontWeight', 'bold');
+    xlabel('Tiempo (s)', 'FontSize', 9);
+    ylabel('Amplitud', 'FontSize', 9);
+    grid on;
+    xlim([0 t_final]);
+    
+    % ========== PARTE A2: TRANSFORMACIÓN A ESPACIO DE ESTADOS ==========
+    crear_ventana_espacio_estados(A, B, M1, M2, k1, k2, k3, fv1, fv2, fv3);
+    
+    % ========== PARTE A4: DISCRETIZACIÓN DEL SISTEMA ==========
+    crear_ventana_discretizacion(A, B, M1, M2, k1, k2, k3, fv1, fv2, fv3);
+    
+    % Imprimir información en consola
+    fprintf('\n╔═══════════════════════════════════════════════════════════════╗\n');
+    fprintf('║     SIMULACIÓN DEL SISTEMA MASA-AMORTIGUADOR (2 DOF)        ║\n');
+    fprintf('╠═══════════════════════════════════════════════════════════════╣\n');
+    fprintf('║ PARÁMETROS DEL SISTEMA:                                      ║\n');
+    fprintf('║   • Masa M1 = %.2f kg                                        ║\n', M1);
+    fprintf('║   • Masa M2 = %.2f kg                                        ║\n', M2);
+    fprintf('║   • Rigidez k1 = %.2f N/m                                   ║\n', k1);
+    fprintf('║   • Rigidez k2 = %.2f N/m                                   ║\n', k2);
+    fprintf('║   • Rigidez k3 = %.2f N/m                                   ║\n', k3);
+    fprintf('║   • Amortiguamiento fv1 = %.2f N·s/m                        ║\n', fv1);
+    fprintf('║   • Amortiguamiento fv2 = %.2f N·s/m                        ║\n', fv2);
+    fprintf('║   • Amortiguamiento fv3 = %.2f N·s/m                        ║\n', fv3);
+    fprintf('╠═══════════════════════════════════════════════════════════════╣\n');
+    fprintf('║ ENTRADAS SIMULADAS:                                          ║\n');
+    fprintf('║   1. ESCALÓN UNITARIO (Amplitud = %.2f)                     ║\n', amplitud);
+    fprintf('║   2. IMPULSO (Duración = %.3f s)                            ║\n', impulse_width);
+    fprintf('║   3. RAMPA (Pendiente = %.2f)                               ║\n', amplitud);
+    fprintf('╠═══════════════════════════════════════════════════════════════╣\n');
+    fprintf('║ RESULTADOS:                                                  ║\n');
+    fprintf('║                                                              ║\n');
+    fprintf('║ ESCALÓN:                                                     ║\n');
+    fprintf('║   • Valor final X1 = %.4f m                                 ║\n', x1_esc(end));
+    fprintf('║   • Valor final X2 = %.4f m                                 ║\n', x2_esc(end));
+    fprintf('║   • Máximo X1 = %.4f m                                      ║\n', max(x1_esc));
+    fprintf('║   • Máximo X2 = %.4f m                                      ║\n', max(x2_esc));
+    fprintf('║                                                              ║\n');
+    fprintf('║ IMPULSO:                                                     ║\n');
+    fprintf('║   • Máximo X1 = %.4f m                                      ║\n', max(abs(x1_imp)));
+    fprintf('║   • Máximo X2 = %.4f m                                      ║\n', max(abs(x2_imp)));
+    fprintf('║   • Valor final X1 ≈ %.4f m                                 ║\n', x1_imp(end));
+    fprintf('║   • Valor final X2 ≈ %.4f m                                 ║\n', x2_imp(end));
+    fprintf('║                                                              ║\n');
+    fprintf('║ RAMPA:                                                       ║\n');
+    fprintf('║   • Valor final X1 = %.4f m                                 ║\n', x1_ram(end));
+    fprintf('║   • Valor final X2 = %.4f m                                 ║\n', x2_ram(end));
+    fprintf('║   • Máximo X1 = %.4f m                                      ║\n', max(x1_ram));
+    fprintf('║   • Máximo X2 = %.4f m                                      ║\n', max(x2_ram));
+    fprintf('╚═══════════════════════════════════════════════════════════════╝\n\n');
+    
+    % Función del sistema dinámico
+    function dxdt = sistema_dinamico(t_actual, x, A, B, r, t_vector, dt)
+        % Interpolación de la entrada en el tiempo actual
+        idx = max(1, min(length(t_vector), round(t_actual/dt) + 1));
+        u = r(idx);
+        
+        % Ecuación de estado
+        dxdt = A * x + B * u;
+    end
+end
+
+% --- FUNCIÓN A3 (DISCRETIZACIÓN) ---
+function [G, H, C_d, D_d] = A3(A, B, Ts, C, D, method)
+    if nargin < 3
+        error('Se requieren al menos A, B y Ts.');
+    end
+    
+    if nargin < 4
+        C = [];
+        D = [];
+    end
+    
+    if nargin < 6
+        method = 'zoh';
+    end
+    
+    % Verificar compatibilidad MIMO
+    if (~isempty(C) && size(C,1) > 1) || (~isempty(B) && size(B,2) > 1)
+        if strcmpi(method, 'matched') || strcmpi(method, 'impulse')
+            warning('Método "%s" no soporta MIMO. Usando "zoh".', method);
+            method = 'zoh';
+        end
+    end
+    
+    if isempty(C) || isempty(D)
+        sys_c = ss(A, B, eye(size(A)), zeros(size(A,1), size(B,2)));
+    else
+        sys_c = ss(A, B, C, D);
+    end
+    
+    sys_d = c2d(sys_c, Ts, method);
+    G = sys_d.A;
+    H = sys_d.B;
+    
+    if nargin >= 4 && ~isempty(C) && ~isempty(D)
+        C_d = sys_d.C;
+        D_d = sys_d.D;
+    else
+        C_d = [];
+        D_d = [];
+    end
+end
+
+function crear_ventana_espacio_estados(A, B, M1, M2, k1, k2, k3, fv1, fv2, fv3)
+    % Crear ventana para mostrar la representación en espacio de estados
+    fig_a2 = figure('Name', 'Parte A2 - Representación en Espacio de Estados', ...
+                   'Position', [150, 150, 1100, 650], ...
+                   'Color', [0.98 0.98 0.95], ...
+                   'NumberTitle', 'off');
+    
+    % Título principal
+    uicontrol('Parent', fig_a2, 'Style', 'text', ...
+              'String', 'PARTE A2 - REPRESENTACIÓN EN ESPACIO DE ESTADOS', ...
+              'Units', 'normalized', 'Position', [0.1 0.92 0.8 0.06], ...
+              'BackgroundColor', [0.2 0.4 0.7], ...
+              'ForegroundColor', 'white', ...
+              'FontSize', 14, 'FontWeight', 'bold', ...
+              'HorizontalAlignment', 'center');
+    
+    % Panel de matrices del sistema
+    panel_matrices = uipanel('Parent', fig_a2, ...
+                            'Title', 'Matrices del Sistema en Espacio de Estados', ...
+                            'Position', [0.05 0.50 0.9 0.40], ...
+                            'BackgroundColor', [0.95 0.97 1], ...
+                            'FontSize', 11, 'FontWeight', 'bold');
+    
+    % Mostrar matriz A
+    uicontrol(panel_matrices, 'Style', 'text', ...
+              'String', 'Matriz A (Matriz de Estado):', ...
+              'Units', 'normalized', 'Position', [0.02 0.85 0.25 0.1], ...
+              'BackgroundColor', [0.95 0.97 1], ...
+              'FontSize', 10, 'FontWeight', 'bold', ...
+              'HorizontalAlignment', 'left');
+    
+    % Crear tabla para matriz A mejorada
+    crear_tabla_matriz_completa(A, panel_matrices, [0.02 0.35 0.65 0.48], 'A');
+    
+    % Mostrar matriz B
+    uicontrol(panel_matrices, 'Style', 'text', ...
+              'String', 'Matriz B (Matriz de Entrada):', ...
+              'Units', 'normalized', 'Position', [0.70 0.85 0.28 0.1], ...
+              'BackgroundColor', [0.95 0.97 1], ...
+              'FontSize', 10, 'FontWeight', 'bold', ...
+              'HorizontalAlignment', 'left');
+    
+    % Crear tabla para matriz B mejorada
+    crear_tabla_matriz_completa(B, panel_matrices, [0.70 0.35 0.28 0.48], 'B');
+    
+    % Panel de ecuaciones de estado
+    panel_ecuaciones = uipanel('Parent', fig_a2, ...
+                              'Title', 'Ecuaciones de Estado', ...
+                              'Position', [0.05 0.22 0.45 0.26], ...
+                              'BackgroundColor', [0.97 0.98 0.95], ...
+                              'FontSize', 10, 'FontWeight', 'bold');
+    
+    % Texto de las ecuaciones
+    eq_text = {... 
+        'Sistema en Espacio de Estados:', ...
+        'ẋ(t) = A·x(t) + B·u(t)', ...
+        'y(t) = C·x(t) + D·u(t)', ...
+        '', ...
+        'Donde:', ...
+        '• x = [x₁; v₁; x₂; v₂] - Vector de estados', ...
+        '• u = F(t) - Fuerza de entrada', ...
+        '• y = [x₁; x₂] - Vector de salida', ...
+        '', ...
+        'Estados físicos:', ...
+        '• x₁: Posición masa 1', ...
+        '• v₁: Velocidad masa 1', ...
+        '• x₂: Posición masa 2', ...
+        '• v₂: Velocidad masa 2'};
+    
+    uicontrol(panel_ecuaciones, 'Style', 'text', ...
+              'String', eq_text, ...
+              'Units', 'normalized', 'Position', [0.05 0.05 0.9 0.9], ...
+              'BackgroundColor', [0.97 0.98 0.95], ...
+              'FontSize', 9, ...
+              'HorizontalAlignment', 'left');
+    
+    % Panel de información del sistema
+    panel_info_sistema = uipanel('Parent', fig_a2, ...
+                                'Title', 'Información del Sistema Físico', ...
+                                'Position', [0.52 0.22 0.43 0.26], ...
+                                'BackgroundColor', [1 0.97 0.95], ...
+                                'FontSize', 10, 'FontWeight', 'bold');
+    
+    info_text = {... 
+        sprintf('Parámetros del Sistema:'), ...
+        sprintf('• Masa 1 (M₁) = %.2f kg', M1), ...
+        sprintf('• Masa 2 (M₂) = %.2f kg', M2), ...
+        sprintf('• Rigidez k₁ = %.2f N/m', k1), ...
+        sprintf('• Rigidez k₂ = %.2f N/m', k2), ...
+        sprintf('• Rigidez k₃ = %.2f N/m', k3), ...
+        sprintf('• Amortiguamiento fv₁ = %.2f N·s/m', fv1), ...
+        sprintf('• Amortiguamiento fv₂ = %.2f N·s/m', fv2), ...
+        sprintf('• Amortiguamiento fv₃ = %.2f N·s/m', fv3), ...
+        '', ...
+        sprintf('Dimensión del sistema: %dx%d', size(A,1), size(A,2)), ...
+        sprintf('Número de entradas: %d', size(B,2)), ...
+        sprintf('Número de estados: %d', size(A,1))};
+    
+    uicontrol(panel_info_sistema, 'Style', 'text', ...
+              'String', info_text, ...
+              'Units', 'normalized', 'Position', [0.05 0.05 0.9 0.9], ...
+              'BackgroundColor', [1 0.97 0.95], ...
+              'FontSize', 9, ...
+              'HorizontalAlignment', 'left');
+    
+    % Panel de análisis del sistema
+    panel_analisis = uipanel('Parent', fig_a2, ...
+                            'Title', 'Análisis del Sistema', ...
+                            'Position', [0.05 0.02 0.9 0.18], ...
+                            'BackgroundColor', [0.95 0.98 0.97], ...
+                            'FontSize', 10, 'FontWeight', 'bold');
+    
+    % Calcular autovalores (polos del sistema)
+    polos = eig(A);
+    
+    % Preparar texto seguro ante cualquier longitud de polos
+    if numel(polos) >= 4
+        p1 = polos(1); p3 = polos(3);
+    elseif numel(polos) >= 2
+        p1 = polos(1); p3 = polos(2);
+    else
+        p1 = polos(1); p3 = polos(1);
+    end
+    
+    analisis_text = {... 
+        'Análisis del Sistema:', ...
+        sprintf('• Polos del sistema: %.3f %+.3fi, %.3f %+.3fi', real(p1), imag(p1), real(p3), imag(p3)), ...
+        sprintf('• Estabilidad: %s', determinar_estabilidad(polos)), ...
+        sprintf('• Tipo de respuesta: %s', determinar_tipo_respuesta(polos)), ...
+        '• Sistema de 4º orden - 2 grados de libertad'};
+    
+    uicontrol(panel_analisis, 'Style', 'text', ...
+              'String', analisis_text, ...
+              'Units', 'normalized', 'Position', [0.05 0.05 0.9 0.9], ...
+              'BackgroundColor', [0.95 0.98 0.97], ...
+              'FontSize', 9, ...
+              'HorizontalAlignment', 'left');
+    
+    % Imprimir en consola también
+    fprintf('\n╔═══════════════════════════════════════════════════════════════╗\n');
+    fprintf('║                PARTE A2 - ESPACIO DE ESTADOS                ║\n');
+    fprintf('╠═══════════════════════════════════════════════════════════════╣\n');
+    fprintf('║ MATRIZ A (%.0fx%.0f):                                        ║\n', size(A,1), size(A,2));
+    for i = 1:size(A,1)
+        fprintf('║   [' );
+        for j = 1:size(A,2)
+            fprintf(' %8.4f ', A(i,j));
+        end
+        fprintf(']   ║\n');
+    end
+    fprintf('║                                                              ║\n');
+    fprintf('║ MATRIZ B (%.0fx%.0f):                                        ║\n', size(B,1), size(B,2));
+    for i = 1:size(B,1)
+        fprintf('║   [' );
+        for j = 1:size(B,2)
+            fprintf(' %8.4f ', B(i,j));
+        end
+        fprintf(']   ║\n');
+    end
+    fprintf('║                                                              ║\n');
+    fprintf('║ POLOS DEL SISTEMA:                                           ║\n');
+    for i = 1:length(polos)
+        if imag(polos(i)) >= 0
+            fprintf('║   • %.4f + %.4fi                          ║\n', real(polos(i)), imag(polos(i)));
+        end
+    end
+    fprintf('╚═══════════════════════════════════════════════════════════════╝\n');
+end
+
+function crear_ventana_discretizacion(A, B, M1, M2, k1, k2, k3, fv1, fv2, fv3)
+    % PARTE A4: DISCRETIZACIÓN DEL SISTEMA - Usando función A3
+    
+    % Crear ventana para discretización
+    fig_a4 = figure('Name', 'Parte A4 - Discretización del Sistema (con A3)', ...
+                   'Position', [200, 100, 1100, 750], ...
+                   'Color', [0.98 0.98 0.95], ...
+                   'NumberTitle', 'off');
+    
+    % Título principal
+    uicontrol('Parent', fig_a4, 'Style', 'text', ...
+              'String', 'PARTE A4 - DISCRETIZACIÓN DEL SISTEMA (Función A3)', ...
+              'Units', 'normalized', 'Position', [0.1 0.95 0.8 0.04], ...
+              'BackgroundColor', [0.7 0.2 0.4], ...
+              'ForegroundColor', 'white', ...
+              'FontSize', 14, 'FontWeight', 'bold', ...
+              'HorizontalAlignment', 'center');
+    
+    % Panel de control de discretización
+    panel_control = uipanel('Parent', fig_a4, ...
+                           'Title', 'Parámetros de Discretización', ...
+                           'Position', [0.05 0.82 0.9 0.12], ...
+                           'BackgroundColor', [0.95 0.97 1], ...
+                           'FontSize', 11, 'FontWeight', 'bold');
+    
+    % Control para seleccionar Ts
+    uicontrol(panel_control, 'Style', 'text', ...
+              'String', 'Tiempo de Muestreo Ts (s):', ...
+              'Units', 'normalized', 'Position', [0.02 0.6 0.18 0.3], ...
+              'BackgroundColor', [0.95 0.97 1], ...
+              'FontSize', 10, 'FontWeight', 'bold', ...
+              'HorizontalAlignment', 'left');
+    
+    edit_ts = uicontrol(panel_control, 'Style', 'edit', ...
+                       'String', '0.1', ...
+                       'Units', 'normalized', 'Position', [0.20 0.6 0.08 0.3], ...
+                       'BackgroundColor', 'white', ...
+                       'FontSize', 10);
+    
+    % Control para seleccionar método de discretización
+    uicontrol(panel_control, 'Style', 'text', ...
+              'String', 'Método de Discretización:', ...
+              'Units', 'normalized', 'Position', [0.35 0.6 0.18 0.3], ...
+              'BackgroundColor', [0.95 0.97 1], ...
+              'FontSize', 10, 'FontWeight', 'bold', ...
+              'HorizontalAlignment', 'left');
+    
+    popup_metodo = uicontrol(panel_control, 'Style', 'popupmenu', ...
+                            'String', {'ZOH (Retenedor Orden Cero)', 'Tustin (Bilineal)', 'Matched (Emparejado de Polos-Ceros)'}, ...
+                            'Units', 'normalized', 'Position', [0.53 0.6 0.25 0.3], ...
+                            'BackgroundColor', 'white', ...
+                            'FontSize', 10, ...
+                            'Value', 1);
+    
+    % Botón para ejecutar discretización
+    btn_discretizar = uicontrol(panel_control, 'Style', 'pushbutton', ...
+                               'String', 'DISCRETIZAR SISTEMA (A3)', ...
+                               'Units', 'normalized', 'Position', [0.80 0.6 0.18 0.3], ...
+                               'BackgroundColor', [0.2 0.6 0.3], ...
+                               'ForegroundColor', 'white', ...
+                               'FontSize', 10, 'FontWeight', 'bold', ...
+                               'Callback', @discretizar_sistema);
+    
+    % Panel de resultados de discretización
+    panel_resultados = uipanel('Parent', fig_a4, ...
+                              'Title', 'Resultados de Discretización', ...
+                              'Position', [0.05 0.42 0.9 0.39], ...
+                              'BackgroundColor', [0.97 0.98 0.95], ...
+                              'FontSize', 11, 'FontWeight', 'bold');
+    
+    % Panel de comparación de respuestas
+    panel_comparacion = uipanel('Parent', fig_a4, ...
+                               'Title', 'Comparación Respuesta al Escalón: Continuo vs Discreto', ...
+                               'Position', [0.05 0.02 0.9 0.38], ...
+                               'BackgroundColor', [1 0.97 0.95], ...
+                               'FontSize', 11, 'FontWeight', 'bold');
+    
+    % Función de callback para discretización
+    function discretizar_sistema(~, ~)
+        try
+            % Obtener parámetros de la interfaz
+            Ts = str2double(get(edit_ts, 'String'));
+            metodo_idx = get(popup_metodo, 'Value');
+            metodos = {'zoh', 'tustin', 'matched'};
+            metodo = metodos{metodo_idx};
+            
+            if isnan(Ts) || Ts <= 0
+                error('El tiempo de muestreo debe ser un número positivo');
+            end
+            
+            % Definir matriz C (observamos ambas posiciones)
+            C = [1 0 0 0; 0 0 1 0];
+            D = [0; 0];
+            
+            % *** USAR LA FUNCIÓN A3 PARA DISCRETIZAR ***
+            fprintf('\n╔═══════════════════════════════════════════════════════════════╗\n');
+            fprintf('║          DISCRETIZACIÓN CON FUNCIÓN A3                       ║\n');
+            fprintf('╠═══════════════════════════════════════════════════════════════╣\n');
+            fprintf('║ Método: %-8s | Ts = %.4f s                          ║\n', upper(metodo), Ts);
+            
+            [G, H, C_d, D_d] = A3(A, B, Ts, C, D, metodo);
+            
+            fprintf('║ Discretización completada exitosamente                       ║\n');
+            fprintf('╚═══════════════════════════════════════════════════════════════╝\n');
+            
+            % Crear sistemas para comparación
+            sys_continuo = ss(A, B, C, D);
+            sys_discreto = ss(G, H, C_d, D_d, Ts);
+            
+            % Mostrar resultados en el panel
+            mostrar_resultados_discretizacion(G, H, C_d, D_d, Ts, metodo, sys_continuo, sys_discreto);
+            
+            % Mostrar comparación de respuestas
+            mostrar_comparacion_respuestas(sys_continuo, sys_discreto, Ts);
+            
+        catch ME
+            errordlg(sprintf('Error en discretización: %s', ME.message), 'Error');
+        end
+    end
+    
+    function mostrar_resultados_discretizacion(G, H, C_d, D_d, Ts, metodo, sys_continuo, sys_discreto)
+        % Limpiar panel de resultados
+        delete(get(panel_resultados, 'Children'));
+        
+        % Calcular propiedades importantes
+        polos_continuos = eig(sys_continuo.A);
+        polos_discretos = eig(G);
+        
+        % Mostrar información general
+        info_text = {... 
+            sprintf('INFORMACIÓN DE DISCRETIZACIÓN (A3):'), ...
+            sprintf('• Método: %s', upper(metodo)), ...
+            sprintf('• Ts = %.4f s', Ts), ...
+            sprintf('• Frecuencia de muestreo: %.2f Hz', 1/Ts), ...
+            sprintf('• Dimensión del sistema discreto: %dx%d', size(G,1), size(G,2)), ...
+            '', ...
+            'PROPIEDADES DE ESTABILIDAD:', ...
+            sprintf('• Sistema continuo: %s', determinar_estabilidad(polos_continuos)), ...
+            sprintf('• Sistema discreto: %s', determinar_estabilidad_discreta(polos_discretos)), ...
+            '', ...
+            'CRITERIO DE NYQUIST:', ...
+            sprintf('• Frecuencia de Nyquist: %.2f Hz', 0.5/Ts), ...
+            sprintf('• Ancho de banda recomendado < %.2f Hz', 0.4/Ts)};
+        
+        uicontrol(panel_resultados, 'Style', 'text', ...
+                  'String', info_text, ...
+                  'Units', 'normalized', 'Position', [0.02 0.55 0.28 0.4], ...
+                  'BackgroundColor', [0.97 0.98 0.95], ...
+                  'FontSize', 9, ...
+                  'HorizontalAlignment', 'left');
+        
+        % Mostrar matriz G (discreta)
+        uicontrol(panel_resultados, 'Style', 'text', ...
+                  'String', 'Matriz G (Discreta):', ...
+                  'Units', 'normalized', 'Position', [0.32 0.88 0.30 0.08], ...
+                  'BackgroundColor', [0.97 0.98 0.95], ...
+                  'FontSize', 10, 'FontWeight', 'bold', ...
+                  'HorizontalAlignment', 'left');
+        
+        crear_tabla_matriz_completa(G, panel_resultados, [0.32 0.50 0.33 0.36], 'G');
+        
+        % Mostrar matriz H (discreta)
+        uicontrol(panel_resultados, 'Style', 'text', ...
+                  'String', 'Matriz H (Discreta):', ...
+                  'Units', 'normalized', 'Position', [0.68 0.88 0.30 0.08], ...
+                  'BackgroundColor', [0.97 0.98 0.95], ...
+                  'FontSize', 10, 'FontWeight', 'bold', ...
+                  'HorizontalAlignment', 'left');
+        
+        crear_tabla_matriz_completa(H, panel_resultados, [0.68 0.50 0.30 0.36], 'H');
+        
+        % Mostrar polos
+        polos_text = {... 
+            'POLOS DEL SISTEMA:', ...
+            '', ...
+            'CONTINUO (s-plane):', ...
+            sprintf('  %.4f %+.4fi', real(polos_continuos(1)), imag(polos_continuos(1))), ...
+            sprintf('  %.4f %+.4fi', real(polos_continuos(2)), imag(polos_continuos(2))), ...
+            sprintf('  %.4f %+.4fi', real(polos_continuos(3)), imag(polos_continuos(3))), ...
+            sprintf('  %.4f %+.4fi', real(polos_continuos(4)), imag(polos_continuos(4))), ...
+            '', ...
+            'DISCRETO (z-plane):', ...
+            sprintf('  %.4f %+.4fi', real(polos_discretos(1)), imag(polos_discretos(1))), ...
+            sprintf('  %.4f %+.4fi', real(polos_discretos(2)), imag(polos_discretos(2))), ...
+            sprintf('  %.4f %+.4fi', real(polos_discretos(3)), imag(polos_discretos(3))), ...
+            sprintf('  %.4f %+.4fi', real(polos_discretos(4)), imag(polos_discretos(4)))};
+        
+        uicontrol(panel_resultados, 'Style', 'text', ...
+                  'String', polos_text, ...
+                  'Units', 'normalized', 'Position', [0.02 0.02 0.28 0.48], ...
+                  'BackgroundColor', [0.97 0.98 0.95], ...
+                  'FontSize', 8, ...
+                  'HorizontalAlignment', 'left');
+    end
+    
+    function mostrar_comparacion_respuestas(sys_continuo, sys_discreto, Ts)
+        % Limpiar panel de comparación
+        delete(get(panel_comparacion, 'Children'));
+        
+        % Tiempo de simulación
+        t_final = 5;
+        t_continuo = 0:0.01:t_final;
+        t_discreto = 0:Ts:t_final;
+        
+        % Entrada escalón unitario
+        u_continuo = ones(size(t_continuo));
+        u_discreto = ones(size(t_discreto));
+        
+        % Simular respuesta continua
+        [y_continuo, ~] = lsim(sys_continuo, u_continuo, t_continuo);
+        
+        % Simular respuesta discreta usando filter
+        [num, den] = ss2tf(sys_discreto.A, sys_discreto.B, sys_discreto.C, sys_discreto.D);
+        y_discreto_x1 = filter(num(1,:), den, u_discreto);
+        y_discreto_x2 = filter(num(2,:), den, u_discreto);
+        y_discreto = [y_discreto_x1', y_discreto_x2'];
+        
+        % Crear ejes para las gráficas
+        ax1 = axes('Parent', panel_comparacion, 'Position', [0.08 0.55 0.4 0.35]);
+        plot(t_continuo, y_continuo(:,1), 'b-', 'LineWidth', 2, 'DisplayName', 'Continuo X1');
+        hold on;
+        plot(t_discreto, y_discreto(:,1), 'ro-', 'LineWidth', 1, 'MarkerSize', 3, 'DisplayName', 'Discreto X1');
+        title('Respuesta Masa 1 (X1)', 'FontSize', 10, 'FontWeight', 'bold');
+        ylabel('Posición (m)', 'FontSize', 9);
+        legend('Location', 'best', 'FontSize', 8);
+        grid on;
+        xlim([0 t_final]);
+        
+        ax2 = axes('Parent', panel_comparacion, 'Position', [0.55 0.55 0.4 0.35]);
+        plot(t_continuo, y_continuo(:,2), 'r-', 'LineWidth', 2, 'DisplayName', 'Continuo X2');
+        hold on;
+        plot(t_discreto, y_discreto(:,2), 'bo-', 'LineWidth', 1, 'MarkerSize', 3, 'DisplayName', 'Discreto X2');
+        title('Respuesta Masa 2 (X2)', 'FontSize', 10, 'FontWeight', 'bold');
+        ylabel('Posición (m)', 'FontSize', 9);
+        legend('Location', 'best', 'FontSize', 8);
+        grid on;
+        xlim([0 t_final]);
+        
+        % Gráfica de error
+        ax3 = axes('Parent', panel_comparacion, 'Position', [0.08 0.10 0.4 0.35]);
+        y_discreto_interp_x1 = interp1(t_discreto, y_discreto(:,1), t_continuo, 'linear', 'extrap');
+        error_x1 = abs(y_continuo(:,1) - y_discreto_interp_x1');
+        plot(t_continuo, error_x1, 'g-', 'LineWidth', 2);
+        title('Error de Discretización - Masa 1', 'FontSize', 10, 'FontWeight', 'bold');
+        xlabel('Tiempo (s)', 'FontSize', 9);
+        ylabel('Error Absoluto (m)', 'FontSize', 9);
+        grid on;
+        xlim([0 t_final]);
+        
+        ax4 = axes('Parent', panel_comparacion, 'Position', [0.55 0.10 0.4 0.35]);
+        y_discreto_interp_x2 = interp1(t_discreto, y_discreto(:,2), t_continuo, 'linear', 'extrap');
+        error_x2 = abs(y_continuo(:,2) - y_discreto_interp_x2');
+        plot(t_continuo, error_x2, 'm-', 'LineWidth', 2);
+        title('Error de Discretización - Masa 2', 'FontSize', 10, 'FontWeight', 'bold');
+        xlabel('Tiempo (s)', 'FontSize', 9);
+        ylabel('Error Absoluto (m)', 'FontSize', 9);
+        grid on;
+        xlim([0 t_final]);
+    end
+    
+    % Inicializar con una discretización por defecto
+    discretizar_sistema([], []);
+end
+
+function crear_tabla_matriz_completa(matriz, parent, posicion, nombre)
+    % Crear una tabla mejorada para mostrar TODAS las filas de la matriz
+    [filas, columnas] = size(matriz);
+    
+    % Formatear los datos de la matriz con más decimales
+    datos_formateados = cell(filas, columnas);
+    for i = 1:filas
+        for j = 1:columnas
+            datos_formateados{i,j} = sprintf('%.6f', matriz(i,j));
+        end
+    end
+    
+    % Calcular el ancho de columna dinámicamente
+    ancho_col = max(50, min(90, floor(posicion(3) * 800 / columnas)));
+    
+    % Crear uitable con scroll automático para mostrar todas las filas
+    uitable('Parent', parent, ...
+           'Units', 'normalized', ...
+           'Position', posicion, ...
+           'Data', datos_formateados, ...
+           'ColumnName', arrayfun(@(x) sprintf('C%d', x), 1:columnas, 'UniformOutput', false), ...
+           'RowName', arrayfun(@(x) sprintf('%d', x), 1:filas, 'UniformOutput', false), ...
+           'FontSize', 8, ...
+           'ColumnWidth', repmat({ancho_col}, 1, max(1,columnas)), ...
+           'BackgroundColor', [1 1 1; 0.95 0.95 0.98], ...
+           'ColumnEditable', false(1, columnas));
+end
+
+function estabilidad = determinar_estabilidad_discreta(polos)
+    % Determinar la estabilidad para sistemas discretos
+    if all(abs(polos) < 1)
+        estabilidad = 'ESTABLE';
+    elseif any(abs(polos) > 1)
+        estabilidad = 'INESTABLE';
+    else
+        estabilidad = 'MARGINALMENTE ESTABLE';
+    end
+end
+
+function estabilidad = determinar_estabilidad(polos)
+    % Determinar la estabilidad basada en los polos
+    if all(real(polos) < 0)
+        estabilidad = 'ESTABLE';
+    elseif any(real(polos) > 0)
+        estabilidad = 'INESTABLE';
+    else
+        estabilidad = 'MARGINALMENTE ESTABLE';
+    end
+end
+
+function tipo_respuesta = determinar_tipo_respuesta(polos)
+    % Determinar el tipo de respuesta basado en los polos
+    if all(imag(polos) == 0)
+        tipo_respuesta = 'Sobreamortiguada';
+    elseif all(real(polos) < 0) && any(imag(polos) ~= 0)
+        tipo_respuesta = 'Subamortiguada';
+    else
+        tipo_respuesta = 'Oscilatoria';
+    end
+end
